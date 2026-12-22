@@ -74,13 +74,14 @@ class WineRepository {
             .upload(path, imageBytes)
 
         // Aggiornamento database tramite RPC
+        
         client.postgrest.rpc(
-            "update_wine_label_photo",
-            UpdateWineLabelParams(
-                groupId = groupId,
-                wineId = wineId,
-                labelPhoto = path
-            )
+            function = "update_wine_label_photo",
+            parameters = buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_wine_id", wineId)
+                put("p_label_photo", path)
+            }
         )
 
         return path
