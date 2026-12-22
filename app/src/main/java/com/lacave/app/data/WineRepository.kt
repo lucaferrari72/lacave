@@ -160,4 +160,58 @@ class WineRepository {
 
     return wineId
 }
+
+
+    
+suspend fun addWineWithPhoto(
+    groupId: String,
+    name: String,
+    producer: String?,
+    vintage: Int?,
+    denomination: String?,
+    region: String?,
+    country: String,
+    grapeVarieties: List<String>?,
+    alcohol: Double?,
+    description: String?,
+    imageBytes: ByteArray
+): String {
+
+    val wineId = insertWine(
+        groupId = groupId,
+        name = name,
+        producer = producer,
+        vintage = vintage,
+        denomination = denomination,
+        region = region,
+        country = country,
+        grapeVarieties = grapeVarieties,
+        alcohol = alcohol,
+        description = description
+    )
+
+    try {
+        uploadLabelPhoto(
+            groupId = groupId,
+            wineId = wineId,
+            imageBytes = imageBytes
+        )
+    } catch (e: Exception) {
+        // Evita di lasciare un vino senza etichetta.
+        try {
+            client.from("wines").delete {
+                filter {
+                    eq("id", wineId)
+                }
+            }
+        } catch (_: Exception) {
+            // Conserva l'errore originale.
+        }
+
+        throw e
+    }
+
+    return wineId
+}
+
 }
