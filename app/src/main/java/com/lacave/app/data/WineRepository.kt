@@ -2,18 +2,9 @@
 package com.lacave.app.data
 
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.query.filter.eq
 import io.github.jan.supabase.storage.storage
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerialName
 import java.util.UUID
-
-@Serializable
-private data class WineLabelPhotoUpdate(
-    @SerialName("label_photo")
-    val labelPhoto: String
-)
 
 class WineRepository {
 
@@ -45,49 +36,31 @@ class WineRepository {
         }
     }
 
-    
-suspend fun uploadLabelPhoto(
-    groupId: String,
-    wineId: String,
-    imageBytes: ByteArray
-): String {
+    suspend fun uploadLabelPhoto(
+        groupId: String,
+        wineId: String,
+        imageBytes: ByteArray
+    ): String {
 
-    require(imageBytes.isNotEmpty()) {
-        "Immagine vuota"
-    }
-
-    require(imageBytes.size <= 5 * 1024 * 1024) {
-        "Immagine troppo grande: massimo 5 MB"
-    }
-
-    val path = "$groupId/$wineId/${UUID.randomUUID()}.jpg"
-
-    client.storage
-        .from("wine-labels")
-        .upload(
-            path = path,
-            data = imageBytes
-        )
-
-    try {
-        client.from("wines").update(
-            WineLabelPhotoUpdate(path)
-        ) {
-            filter {
-                eq("id", wineId)
-                eq("group_id", groupId)
-            }
+        require(imageBytes.isNotEmpty()) {
+            "Immagine vuota"
         }
-    } catch (e: Exception) {
-        throw Exception(
-            "Immagine caricata, ma impossibile salvare il percorso",
-            e
-        )
+
+        require(imageBytes.size <= 5 * 1024 * 1024) {
+            "Immagine troppo grande: massimo 5 MB"
+        }
+
+        val path = "$groupId/$wineId/${UUID.randomUUID()}.jpg"
+
+        client.storage
+            .from("wine-labels")
+            .upload(
+                path = path,
+                data = imageBytes
+            )
+
+        return path
     }
-
-    return path
-}
-
 
     suspend fun getLabelPhotoUrl(path: String): String {
         return client.storage
