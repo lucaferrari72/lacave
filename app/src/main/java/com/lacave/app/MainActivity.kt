@@ -1,15 +1,11 @@
-
 package com.lacave.app
 
 import android.net.Uri
-
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import java.io.ByteArrayOutputStream
-
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,65 +33,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-
-private fun readLabelImage(
-    context: android.content.Context,
-    uri: Uri
-): ByteArray {
-
-    val bitmap = context.contentResolver
-        .openInputStream(uri)
-        ?.use { BitmapFactory.decodeStream(it) }
-        ?: error("Impossibile aprire la fotografia")
-
-    val maxDimension = 2000
-    val scale = minOf(
-        1f,
-        maxDimension.toFloat() /
-            maxOf(bitmap.width, bitmap.height)
-    )
-
-    val resized = if (scale < 1f) {
-        Bitmap.createScaledBitmap(
-            bitmap,
-            (bitmap.width * scale).toInt(),
-            (bitmap.height * scale).toInt(),
-            true
-        )
-    } else {
-        bitmap
-    }
-
-    var quality = 85
-    var bytes: ByteArray
-
-    do {
-        val output = ByteArrayOutputStream()
-
-        resized.compress(
-            Bitmap.CompressFormat.JPEG,
-            quality,
-            output
-        )
-
-        bytes = output.toByteArray()
-        quality -= 10
-
-    } while (bytes.size > 5 * 1024 * 1024 && quality >= 45)
-
-    if (resized !== bitmap) resized.recycle()
-    bitmap.recycle()
-
-    require(bytes.size <= 5 * 1024 * 1024) {
-        "Impossibile ridurre la fotografia sotto 5 MB"
-    }
-
-    return bytes
-}
-
-
-
-
 @Composable
 fun LaCaveApp() {
 
@@ -109,8 +46,11 @@ fun LaCaveApp() {
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+
     var loading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember {
+        mutableStateOf<String?>(null)
+    }
 
     var wines by remember {
         mutableStateOf<List<Wine>>(emptyList())
@@ -118,6 +58,10 @@ fun LaCaveApp() {
 
     var selectedTab by remember {
         mutableIntStateOf(0)
+    }
+
+    var showAddWineDialog by remember {
+        mutableStateOf(false)
     }
 
     LaunchedEffect(isLoggedIn) {
@@ -128,7 +72,8 @@ fun LaCaveApp() {
             try {
                 wines = wineRepository.getWines()
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Errore nel caricamento dei vini"
+                errorMessage =
+                    e.message ?: "Errore nel caricamento dei vini"
             } finally {
                 loading = false
             }
@@ -138,6 +83,7 @@ fun LaCaveApp() {
     }
 
     if (!isLoggedIn) {
+
         LoginScreen(
             email = email,
             password = password,
@@ -154,20 +100,20 @@ fun LaCaveApp() {
                         authRepository.login(email, password)
                         isLoggedIn = true
                     } catch (e: Exception) {
-                        errorMessage = e.message ?: "Accesso non riuscito"
+                        errorMessage =
+                            e.message ?: "Accesso non riuscito"
                     } finally {
                         loading = false
                     }
                 }
             }
         )
+
     } else {
-        var showAddWineDialog by remember {
-            mutableStateOf(false)
-        }
-        
+
         Scaffold(
-                floatingActionButton = {
+
+            floatingActionButton = {
                 if (selectedTab == 0 || selectedTab == 1) {
                     FloatingActionButton(
                         onClick = {
@@ -178,8 +124,10 @@ fun LaCaveApp() {
                     }
                 }
             },
+
             bottomBar = {
                 NavigationBar {
+
                     val tabs = listOf(
                         "Home",
                         "I miei vini",
@@ -188,19 +136,25 @@ fun LaCaveApp() {
                     )
 
                     tabs.forEachIndexed { index, label ->
+
                         NavigationBarItem(
                             selected = selectedTab == index,
-                            onClick = { selectedTab = index },
+                            onClick = {
+                                selectedTab = index
+                            },
                             icon = {
                                 Text(
                                     listOf("⌂", "🍷", "★", "♧")[index]
                                 )
                             },
-                            label = { Text(label) }
+                            label = {
+                                Text(label)
+                            }
                         )
                     }
                 }
             }
+
         ) { padding ->
 
             Column(
@@ -215,16 +169,14 @@ fun LaCaveApp() {
                     style = MaterialTheme.typography.headlineMedium
                 )
 
-                Text(
-                    "Personal Wine Collection",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Text("Personal Wine Collection")
 
                 Spacer(Modifier.height(24.dp))
 
                 when (selectedTab) {
 
                     0 -> {
+
                         Text(
                             "La nostra cantina",
                             style = MaterialTheme.typography.titleLarge
@@ -239,13 +191,14 @@ fun LaCaveApp() {
                         if (loading) {
                             CircularProgressIndicator()
                         } else {
-                            wines.takeLast(3).forEach { wine ->
-                                WineCard(wine)
+                            wines.takeLast(3).forEach {
+                                WineCard(it)
                             }
                         }
                     }
 
                     1 -> {
+
                         Text(
                             "I nostri vini",
                             style = MaterialTheme.typography.titleLarge
@@ -270,6 +223,7 @@ fun LaCaveApp() {
                     }
 
                     2 -> {
+
                         Text(
                             "Degustazioni",
                             style = MaterialTheme.typography.titleLarge
@@ -284,6 +238,7 @@ fun LaCaveApp() {
                     }
 
                     3 -> {
+
                         Text(
                             "La nostra cantina",
                             style = MaterialTheme.typography.titleLarge
@@ -322,7 +277,175 @@ fun LaCaveApp() {
                 }
             }
         }
+
+        if (showAddWineDialog) {
+            AddWineDialog(
+                onDismiss = {
+                    showAddWineDialog = false
+                }
+            )
+        }
     }
+}
+
+@Composable
+fun AddWineDialog(
+    onDismiss: () -> Unit
+) {
+
+    var name by remember { mutableStateOf("") }
+    var producer by remember { mutableStateOf("") }
+    var vintage by remember { mutableStateOf("") }
+    var denomination by remember { mutableStateOf("") }
+    var region by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+
+    var photoUri by remember {
+        mutableStateOf<Uri?>(null)
+    }
+
+    var validationError by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        photoUri = uri
+    }
+
+    AlertDialog(
+
+        onDismissRequest = onDismiss,
+
+        title = {
+            Text("Aggiungi un vino")
+        },
+
+        text = {
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 500.dp)
+            ) {
+
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+
+                    item {
+                        Button(
+                            onClick = {
+                                photoPicker.launch("image/*")
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (photoUri == null)
+                                    "Seleziona foto etichetta"
+                                else
+                                    "Fotografia selezionata ✓"
+                            )
+                        }
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Nome del vino *") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = producer,
+                            onValueChange = { producer = it },
+                            label = { Text("Produttore") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = vintage,
+                            onValueChange = { vintage = it },
+                            label = { Text("Annata") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = denomination,
+                            onValueChange = { denomination = it },
+                            label = { Text("Denominazione") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = region,
+                            onValueChange = { region = it },
+                            label = { Text("Regione") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = description,
+                            onValueChange = { description = it },
+                            label = { Text("Descrizione") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    item {
+                        validationError?.let {
+                            Text(
+                                it,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        },
+
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    validationError =
+                        when {
+                            name.isBlank() ->
+                                "Inserisci il nome del vino"
+
+                            photoUri == null ->
+                                "Seleziona la fotografia dell'etichetta"
+
+                            vintage.isNotBlank() &&
+                                vintage.toIntOrNull() == null ->
+                                "Annata non valida"
+
+                            else ->
+                                "Modulo pronto. Il salvataggio Supabase deve ancora essere collegato."
+                        }
+                }
+            ) {
+                Text("Salva")
+            }
+        },
+
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annulla")
+            }
+        }
+    )
 }
 
 @Composable
@@ -335,6 +458,7 @@ fun LoginScreen(
     onPasswordChange: (String) -> Unit,
     onLogin: () -> Unit
 ) {
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -397,6 +521,7 @@ fun LoginScreen(
                 password.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) {
+
             if (loading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
@@ -418,14 +543,17 @@ fun LoginScreen(
 
 @Composable
 fun WineCard(wine: Wine) {
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
     ) {
+
         Column(
             modifier = Modifier.padding(16.dp)
         ) {
+
             Text(
                 wine.name,
                 style = MaterialTheme.typography.titleMedium
@@ -442,10 +570,7 @@ fun WineCard(wine: Wine) {
             )
 
             wine.region?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text(it)
             }
         }
     }
