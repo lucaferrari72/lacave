@@ -472,14 +472,10 @@ fun AddWineDialog(
                 }
             }
         },
-
-        
 confirmButton = {
     TextButton(
         enabled = !loading,
         onClick = {
-            android.util.Log.d("LACAVE_SAVE", "Salvataggio avviato")
-
             if (name.isBlank()) {
                 errorMessage = "Inserisci il nome del vino"
                 return@TextButton
@@ -513,37 +509,31 @@ confirmButton = {
                             ?: error("Impossibile leggere la fotografia")
                     }
 
-                    require(imageBytes.size <= 5 * 1024 * 1024) {
-                        "Fotografia troppo grande: massimo 5 MB"
-                    }
-
-                    onSave(
+                    // 1. Inserisce il vino nel database
+                    val wineId = onSaveWine(
                         name.trim(),
                         producer.trim().ifBlank { null },
                         year,
                         denomination.trim().ifBlank { null },
                         region.trim().ifBlank { null },
-                        description.trim().ifBlank { null },
-                        imageBytes
+                        description.trim().ifBlank { null }
                     )
 
+                    // 2. Carica la fotografia e aggiorna label_photo
+                    onUploadPhoto(wineId, imageBytes)
+
+                    // 3. Ricarica la cantina e chiude il dialogo
+                    onComplete()
+
                 } catch (e: Exception) {
-                    errorMessage =
-                        e.message ?: "Errore durante il salvataggio"
+                    errorMessage = e.message ?: "Errore durante il salvataggio"
                 } finally {
                     loading = false
                 }
             }
         }
     ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp
-            )
-        } else {
-            Text("SALVA")
-        }
+        Text("SALVA")
     }
 },
 
