@@ -11,17 +11,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-
-data class Wine(
-    val name: String,
-    val producer: String,
-    val vintage: String
-)
+import com.lacave.app.data.AuthRepository
+import com.lacave.app.data.Wine
+import com.lacave.app.data.WineRepository
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
             MaterialTheme {
                 LaCaveApp()
@@ -33,201 +34,304 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun LaCaveApp() {
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    val authRepository = remember { AuthRepository() }
+    val wineRepository = remember { WineRepository() }
+    val scope = rememberCoroutineScope()
 
-    val wines = remember {
-        mutableStateListOf(
-            Wine("Barolo DOCG", "Produttore esempio", "2020"),
-            Wine("Brunello di Montalcino", "Produttore esempio", "2019")
-        )
+    var isLoggedIn by remember {
+        mutableStateOf(authRepository.isLoggedIn())
     }
 
-    var showDialog by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    var producer by remember { mutableStateOf("") }
-    var vintage by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                val tabs = listOf(
-                    "Home",
-                    "I miei vini",
-                    "Degustazioni",
-                    "Gruppo"
+    var wines by remember {
+        mutableStateOf<List<Wine>>(emptyList())
+    }
+
+    var selectedTab by remember {
+        mutableIntStateOf(0)
+    }
+
+    LaunchedEffect(isLoggedIn) {
+        if (isLoggedIn) {
+            loading = true
+            errorMessage = null
+
+            try {
+                wines = wineRepository.getWines()
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Errore nel caricamento dei vini"
+            } finally {
+                loading = false
+            }
+        } else {
+            wines = emptyList()
+        }
+    }
+
+    if (!isLoggedIn) {
+        LoginScreen(
+            email = email,
+            password = password,
+            loading = loading,
+            errorMessage = errorMessage,
+            onEmailChange = { email = it },
+            onPasswordChange = { password = it },
+            onLogin = {
+                scope.launch {
+                    loading = true
+                    errorMessage = null
+
+                    try {
+                        authRepository.login(email, password)
+                        isLoggedIn = true
+                    } catch (e: Exception) {
+                        errorMessage = e.message ?: "Accesso non riuscito"
+                    } finally {
+                        loading = false
+                    }
+                }
+            }
+        )
+    } else {
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    val tabs = listOf(
+                        "Home",
+                        "I miei vini",
+                        "Degustazioni",
+                        "Gruppo"
+                    )
+
+                    tabs.forEachIndexed { index, label ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            icon = {
+                                Text(
+                                    listOf("⌂", "🍷", "★", "♧")[index]
+                                )
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(20.dp)
+            ) {
+
+                Text(
+                    "LA CAVE",
+                    style = MaterialTheme.typography.headlineMedium
                 )
 
-                tabs.forEachIndexed { index, label ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = {
-                            Text(
-                                listOf("⌂", "🍷", "★", "♧")[index]
-                            )
-                        },
-                        label = { Text(label) }
-                    )
-                }
-            }
-        },
-        floatingActionButton = {
-            if (selectedTab == 1 || selectedTab == 0) {
-                FloatingActionButton(
-                    onClick = { showDialog = true }
-                ) {
-                    Text("+")
-                }
-            }
-        }
-    ) { padding ->
+                Text(
+                    "Personal Wine Collection",
+                    style = MaterialTheme.typography.bodyMedium
+                )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(20.dp)
-        ) {
+                Spacer(Modifier.height(24.dp))
 
-            Text(
-                text = "LA CAVE",
-                style = MaterialTheme.typography.headlineMedium
-            )
+                when (selectedTab) {
 
-            Text(
-                text = "Personal Wine Collection",
-                style = MaterialTheme.typography.bodyMedium
-            )
+                    0 -> {
+                        Text(
+                            "La nostra cantina",
+                            style = MaterialTheme.typography.titleLarge
+                        )
 
-            Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(Modifier.height(12.dp))
 
-            when (selectedTab) {
+                        Text("${wines.size} vini catalogati")
 
-                0 -> {
-                    Text(
-                        "La nostra cantina",
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                        Spacer(Modifier.height(20.dp))
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text("${wines.size} vini catalogati")
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Text("Ultimi vini inseriti")
-
-                    wines.takeLast(3).forEach { wine ->
-                        WineCard(wine)
+                        if (loading) {
+                            CircularProgressIndicator()
+                        } else {
+                            wines.takeLast(3).forEach { wine ->
+                                WineCard(wine)
+                            }
+                        }
                     }
-                }
 
-                1 -> {
-                    Text(
-                        "I miei vini",
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    1 -> {
+                        Text(
+                            "I nostri vini",
+                            style = MaterialTheme.typography.titleLarge
+                        )
 
-                    LazyColumn {
-                        items(wines) { wine ->
-                            WineCard(wine)
+                        Spacer(Modifier.height(12.dp))
+
+                        if (loading) {
+                            CircularProgressIndicator()
+                        } else if (wines.isEmpty()) {
+                            Text("La cantina non contiene ancora vini.")
+                        } else {
+                            LazyColumn {
+                                items(
+                                    items = wines,
+                                    key = { it.id }
+                                ) { wine ->
+                                    WineCard(wine)
+                                }
+                            }
+                        }
+                    }
+
+                    2 -> {
+                        Text(
+                            "Degustazioni",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Text(
+                            "Qui troverai le degustazioni " +
+                                "e le valutazioni dei vini."
+                        )
+                    }
+
+                    3 -> {
+                        Text(
+                            "La nostra cantina",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Text("Gestione dei membri")
+
+                        Spacer(Modifier.height(20.dp))
+
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        authRepository.logout()
+                                        isLoggedIn = false
+                                    } catch (e: Exception) {
+                                        errorMessage =
+                                            e.message ?: "Errore durante l'uscita"
+                                    }
+                                }
+                            }
+                        ) {
+                            Text("Esci dall'account")
                         }
                     }
                 }
 
-                2 -> {
+                errorMessage?.let {
+                    Spacer(Modifier.height(12.dp))
                     Text(
-                        "Le mie degustazioni",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        "Qui troverai le tue valutazioni " +
-                                "e i tuoi commenti personali."
-                    )
-                }
-
-                3 -> {
-                    Text(
-                        "La nostra cantina",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text("Gestione dei membri")
-
-                    Text(
-                        "Gli inviti tramite email saranno " +
-                                "attivati con Supabase."
+                        text = it,
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
         }
     }
+}
 
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showDialog = false
-            },
-            title = {
-                Text("Aggiungi un vino")
-            },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Nome del vino") }
-                    )
+@Composable
+fun LoginScreen(
+    email: String,
+    password: String,
+    loading: Boolean,
+    errorMessage: String?,
+    onEmailChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onLogin: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
 
-                    OutlinedTextField(
-                        value = producer,
-                        onValueChange = { producer = it },
-                        label = { Text("Produttore") }
-                    )
+        Text(
+            "LA CAVE",
+            style = MaterialTheme.typography.displaySmall
+        )
 
-                    OutlinedTextField(
-                        value = vintage,
-                        onValueChange = { vintage = it },
-                        label = { Text("Annata") }
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (name.isNotBlank()) {
-                            wines.add(
-                                Wine(
-                                    name,
-                                    producer,
-                                    vintage
-                                )
-                            )
+        Spacer(Modifier.height(8.dp))
 
-                            name = ""
-                            producer = ""
-                            vintage = ""
-                            showDialog = false
-                        }
-                    }
-                ) {
-                    Text("Salva")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showDialog = false
-                    }
-                ) {
-                    Text("Annulla")
-                }
+        Text("La tua cantina, condivisa.")
+
+        Spacer(Modifier.height(40.dp))
+
+        Text(
+            "Accedi alla tua cantina",
+            style = MaterialTheme.typography.titleLarge
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        OutlinedTextField(
+            value = email,
+            onValueChange = onEmailChange,
+            label = { Text("Email") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = password,
+            onValueChange = onPasswordChange,
+            label = { Text("Password") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation()
+        )
+
+        errorMessage?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        Button(
+            onClick = onLogin,
+            enabled = !loading &&
+                email.isNotBlank() &&
+                password.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text("ACCEDI")
             }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            "Accesso riservato agli utenti invitati.",
+            style = MaterialTheme.typography.bodySmall
         )
     }
 }
@@ -248,14 +352,21 @@ fun WineCard(wine: Wine) {
             )
 
             Text(
-                wine.producer,
+                wine.producer ?: "Produttore non indicato",
                 style = MaterialTheme.typography.bodyMedium
             )
 
             Text(
-                "Annata: ${wine.vintage}",
+                "Annata: ${wine.vintage ?: "N.D."}",
                 style = MaterialTheme.typography.bodySmall
             )
+
+            wine.region?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
     }
 }
