@@ -286,37 +286,63 @@ fun LaCaveApp() {
             }
         }
 
+
         if (showAddWineDialog) {
             AddWineDialog(
                 onDismiss = {
                     showAddWineDialog = false
                 },
-        
                 onSave = { name, producer, vintage,
                            denomination, region, description, imageBytes ->
         
-                    val wineId = wineRepository.insertWine(
-                        groupId = groupId,
-                        name = name,
-                        producer = producer,
-                        vintage = vintage,
-                        denomination = denomination,
-                        region = region,
-                        description = description
-                    )
+                    try {
+                        loading = true
+                        errorMessage = null
         
-                    wineRepository.uploadLabelPhoto(
-                        groupId = groupId,
-                        wineId = wineId,
-                        imageBytes = imageBytes
-                    )
+                        // 1. Inserimento del vino
+                        val wineId = wineRepository.insertWine(
+                            groupId = groupId,
+                            name = name,
+                            producer = producer,
+                            vintage = vintage,
+                            denomination = denomination,
+                            region = region,
+                            description = description
+                        )
         
-                    wines = wineRepository.getWines()
+                        // 2. Upload della fotografia
+                        wineRepository.uploadLabelPhoto(
+                            groupId = groupId,
+                            wineId = wineId,
+                            imageBytes = imageBytes
+                        )
         
-                    showAddWineDialog = false
+                        // 3. Aggiornamento elenco
+                        wines = wineRepository.getWines()
+        
+                        showAddWineDialog = false
+        
+                    } catch (e: Exception) {
+                        errorMessage = e.message ?: "Errore durante il salvataggio"
+                        throw e
+                    } finally {
+                        loading = false
+                    }
                 }
             )
         }
+
+
+
+
+
+
+        
+        
+
+
+
+        
     }
 }
 
