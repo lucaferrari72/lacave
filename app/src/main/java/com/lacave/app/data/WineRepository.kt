@@ -1,7 +1,5 @@
-
 package com.lacave.app.data
 
-import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
@@ -11,30 +9,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.minutes
 import java.util.UUID
-
-@Serializable
-private data class NewWine(
-    val id: String,
-
-    @SerialName("group_id")
-    val groupId: String,
-
-    val name: String,
-    val producer: String?,
-    val vintage: Int?,
-    val denomination: String?,
-    val region: String?,
-    val country: String,
-
-    @SerialName("grape_varieties")
-    val grapeVarieties: List<String>?,
-
-    val alcohol: Double?,
-    val description: String?,
-
-    @SerialName("created_by")
-    val createdBy: String
-)
 
 class WineRepository {
 
@@ -47,65 +21,27 @@ class WineRepository {
             .decodeList<Wine>()
     }
 
-    suspend fun searchWines(query: String): List<Wine> {
-        val wines = getWines()
-
-        if (query.isBlank()) return wines
-
-        return wines.filter { wine ->
-            listOfNotNull(
-                wine.name,
-                wine.producer,
-                wine.denomination,
-                wine.region,
-                wine.country,
-                wine.vintage?.toString()
-            ).any {
-                it.contains(query, ignoreCase = true)
-            }
-        }
-    }
-
     suspend fun insertWine(
         groupId: String,
         name: String,
         producer: String?,
         vintage: Int?,
         denomination: String?,
-        region: String?,
-        country: String = "Italia",
-        grapeVarieties: List<String>? = null,
-        alcohol: Double? = null,
-        description: String? = null
-    ): String {
+        region: String?
+    ) {
 
-        require(name.isNotBlank()) {
-            "Il nome del vino è obbligatorio"
+        val wine = buildJsonObject {
+            put("group_id", groupId)
+            put("name", name)
+            put("producer", producer)
+            put("vintage", vintage)
+            put("denomination", denomination)
+            put("region", region)
         }
 
-        val userId = client.auth.currentUserOrNull()?.id
-            ?: error("Utente non autenticato")
-
-        val wineId = UUID.randomUUID().toString()
-
-        val wine = NewWine(
-            id = wineId,
-            groupId = groupId,
-            name = name.trim(),
-            producer = producer,
-            vintage = vintage,
-            denomination = denomination,
-            region = region,
-            country = country,
-            grapeVarieties = grapeVarieties,
-            alcohol = alcohol,
-            description = description,
-            createdBy = userId
-        )
-
-        client.from("wines").insert(wine)
-
-        return wineId
+        client
+            .from("wines")
+            .insert(wine)
     }
 
     suspend fun uploadLabelPhoto(
@@ -119,10 +55,11 @@ class WineRepository {
         }
 
         require(imageBytes.size <= 5 * 1024 * 1024) {
-            "Immagine troppo grande: massimo 5 MB"
+            "Immagine troppo grande"
         }
 
-        val path = "$groupId/$wineId/${UUID.randomUUID()}.jpg"
+        val path =
+            "$groupId/$wineId/${UUID.randomUUID()}.jpg"
 
         client.storage
             .from("wine-labels")
@@ -140,52 +77,41 @@ class WineRepository {
         return path
     }
 
-    suspend fun addWineWithPhoto(
-        groupId: String,
-        name: String,
-        producer: String?,
-        vintage: Int?,
-        denomination: String?,
-        region: String?,
-        country: String,
-        grapeVarieties: List<String>?,
-        alcohol: Double?,
-        description: String?,
-        imageBytes: ByteArray
+    suspend fun getLabelPhotoUrl(
+        path: String
     ): String {
 
-        require(imageBytes.isNotEmpty()) {
-            "Devi selezionare la fotografia dell'etichetta"
-        }
-
-        val wineId = insertWine(
-            groupId = groupId,
-            name = name,
-            producer = producer,
-            vintage = vintage,
-            denomination = denomination,
-            region = region,
-            country = country,
-            grapeVarieties = grapeVarieties,
-            alcohol = alcohol,
-            description = description
-        )
-
-        uploadLabelPhoto(
-            groupId = groupId,
-            wineId = wineId,
-            imageBytes = imageBytes
-        )
-
-        return wineId
-    }
-
-    suspend fun getLabelPhotoUrl(path: String): String {
         return client.storage
             .from("wine-labels")
             .createSignedUrl(
                 path = path,
                 expiresIn = 60.minutes
             )
+    }
+
+    suspend fun searchWines(
+        query: String
+    ): List<Wine> {
+
+        val wines = getWines()
+
+        if (query.isBlank()) return wines
+
+        return wines.filter { wine ->
+
+            listOfNotNull(
+                wine.name,
+                wine.producer,
+                wine.denomination,
+                wine.region,
+                wine.country,
+                wine.vintage?.toString()
+            ).any {
+                it.contains(
+                    query,
+                    ignoreCase = true
+                )
+            }
+        }
     }
 }
