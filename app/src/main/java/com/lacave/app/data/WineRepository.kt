@@ -27,23 +27,33 @@ class WineRepository {
         producer: String?,
         vintage: Int?,
         denomination: String?,
-        region: String?
-    ) {
-
+        region: String?,
+        description: String?
+    ): String {
+    
+        val wineId = UUID.randomUUID().toString()
+    
         val wine = buildJsonObject {
+            put("id", wineId)
             put("group_id", groupId)
             put("name", name)
-            put("producer", producer)
-            put("vintage", vintage)
-            put("denomination", denomination)
-            put("region", region)
+    
+            if (producer != null) put("producer", producer)
+            if (vintage != null) put("vintage", vintage)
+            if (denomination != null) put("denomination", denomination)
+            if (region != null) put("region", region)
+            if (description != null) put("description", description)
         }
-
+    
         client
             .from("wines")
             .insert(wine)
+    
+        return wineId
     }
 
+    
+    
     suspend fun uploadLabelPhoto(
         groupId: String,
         wineId: String,
