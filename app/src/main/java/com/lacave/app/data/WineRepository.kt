@@ -1,10 +1,10 @@
+
 package com.lacave.app.data
 
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.minutes
@@ -30,30 +30,32 @@ class WineRepository {
         region: String?,
         description: String?
     ): String {
-    
+
+        val userId = client.auth.currentUserOrNull()?.id
+            ?: error("Utente non autenticato. Effettua nuovamente l'accesso.")
+
         val wineId = UUID.randomUUID().toString()
-    
+
         val wine = buildJsonObject {
             put("id", wineId)
             put("group_id", groupId)
+            put("created_by", userId)
             put("name", name)
-    
+
             if (producer != null) put("producer", producer)
             if (vintage != null) put("vintage", vintage)
             if (denomination != null) put("denomination", denomination)
             if (region != null) put("region", region)
             if (description != null) put("description", description)
         }
-    
+
         client
             .from("wines")
             .insert(wine)
-    
+
         return wineId
     }
 
-    
-    
     suspend fun uploadLabelPhoto(
         groupId: String,
         wineId: String,
@@ -65,11 +67,10 @@ class WineRepository {
         }
 
         require(imageBytes.size <= 5 * 1024 * 1024) {
-            "Immagine troppo grande"
+            "Immagine troppo grande: massimo 5 MB"
         }
 
-        val path =
-            "$groupId/$wineId/${UUID.randomUUID()}.jpg"
+        val path = "$groupId/$wineId/${UUID.randomUUID()}.jpg"
 
         client.storage
             .from("wine-labels")
@@ -87,10 +88,7 @@ class WineRepository {
         return path
     }
 
-    suspend fun getLabelPhotoUrl(
-        path: String
-    ): String {
-
+    suspend fun getLabelPhotoUrl(path: String): String {
         return client.storage
             .from("wine-labels")
             .createSignedUrl(
@@ -99,16 +97,13 @@ class WineRepository {
             )
     }
 
-    suspend fun searchWines(
-        query: String
-    ): List<Wine> {
+    suspend fun searchWines(query: String): List<Wine> {
 
         val wines = getWines()
 
         if (query.isBlank()) return wines
 
         return wines.filter { wine ->
-
             listOfNotNull(
                 wine.name,
                 wine.producer,
@@ -117,10 +112,7 @@ class WineRepository {
                 wine.country,
                 wine.vintage?.toString()
             ).any {
-                it.contains(
-                    query,
-                    ignoreCase = true
-                )
+                it.contains(query, ignoreCase = true)
             }
         }
     }
