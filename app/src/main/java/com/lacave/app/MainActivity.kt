@@ -473,102 +473,80 @@ fun AddWineDialog(
             }
         },
 
-        confirmButton = {
+        
+confirmButton = {
+    TextButton(
+        enabled = !loading,
+        onClick = {
+            android.util.Log.d("LACAVE_SAVE", "Salvataggio avviato")
 
-            TextButton(
-                enabled = !loading,
-                onClick = {
+            if (name.isBlank()) {
+                errorMessage = "Inserisci il nome del vino"
+                return@TextButton
+            }
 
-                    if (name.isBlank()) {
-                        errorMessage = "Inserisci il nome del vino"
-                        return@TextButton
+            if (photoUri == null) {
+                errorMessage = "Seleziona la foto dell'etichetta"
+                return@TextButton
+            }
+
+            val year = if (vintage.isBlank()) {
+                null
+            } else {
+                vintage.toIntOrNull()
+            }
+
+            if (vintage.isNotBlank() && year == null) {
+                errorMessage = "Annata non valida"
+                return@TextButton
+            }
+
+            scope.launch {
+                loading = true
+                errorMessage = null
+
+                try {
+                    val imageBytes = withContext(Dispatchers.IO) {
+                        context.contentResolver
+                            .openInputStream(photoUri!!)
+                            ?.use { it.readBytes() }
+                            ?: error("Impossibile leggere la fotografia")
                     }
 
-                    if (photoUri == null) {
-                        errorMessage = "Seleziona la foto dell'etichetta"
-                        return@TextButton
+                    require(imageBytes.size <= 5 * 1024 * 1024) {
+                        "Fotografia troppo grande: massimo 5 MB"
                     }
 
-                    val year = if (vintage.isBlank()) {
-                        null
-                    } else {
-                        vintage.toIntOrNull()
-                    }
-
-                    if (vintage.isNotBlank() && year == null) {
-                        errorMessage = "Annata non valida"
-                        return@TextButton
-                    }
-
-                    scope.launch {
-
-                        loading = true
-                        errorMessage = null
-
-                        try {
-
-                            val imageBytes = withContext(Dispatchers.IO) {
-                                context.contentResolver
-                                    .openInputStream(photoUri!!)
-                                    ?.use { it.readBytes() }
-                                    ?: error("Impossibile leggere la fotografia")
-                            }
-
-                            require(imageBytes.size <= 5 * 1024 * 1024) {
-                                "Fotografia troppo grande: massimo 5 MB"
-                            }
-
-                            onSave(
-                                name.trim(),
-                                producer.trim().ifBlank { null },
-                                year,
-                                denomination.trim().ifBlank { null },
-                                region.trim().ifBlank { null },
-                                description.trim().ifBlank { null },
-                                imageBytes
-                            )
-
-                        } catch (e: Exception) {
-
-                            errorMessage =
-                                e.message ?: "Errore durante il salvataggio"
-
-                        } finally {
-                            loading = false
-                        }
-                    }
-                }
-            ) {
-
-                if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
+                    onSave(
+                        name.trim(),
+                        producer.trim().ifBlank { null },
+                        year,
+                        denomination.trim().ifBlank { null },
+                        region.trim().ifBlank { null },
+                        description.trim().ifBlank { null },
+                        imageBytes
                     )
-                } else {
-                    TextButton(
-                    enabled = !loading,
-                    onClick = {
-                        android.util.Log.d("LACAVE_SAVE", "PULSANTE PREMUTO")
-                
-                        if (name.isBlank()) {
-                            errorMessage = "Inserisci il nome del vino"
-                            return@TextButton
-                        }
-                
-                        if (photoUri == null) {
-                            errorMessage = "Seleziona la fotografia"
-                            return@TextButton
-                        }
-                
-                        errorMessage = "Pulsante funzionante: dati pronti per il salvataggio"
-                    }
-                ) {
-                    Text("SALVA")
-                }
+
+                } catch (e: Exception) {
+                    errorMessage =
+                        e.message ?: "Errore durante il salvataggio"
+                } finally {
+                    loading = false
                 }
             }
-        },
+        }
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp
+            )
+        } else {
+            Text("SALVA")
+        }
+    }
+},
+
 
         dismissButton = {
 
