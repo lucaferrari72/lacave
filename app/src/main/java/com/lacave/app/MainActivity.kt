@@ -20,6 +20,12 @@ import com.lacave.app.data.Wine
 import com.lacave.app.data.WineRepository
 import kotlinx.coroutines.launch
 
+
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +45,8 @@ fun LaCaveApp() {
     val authRepository = remember { AuthRepository() }
     val wineRepository = remember { WineRepository() }
     val scope = rememberCoroutineScope()
+
+    val groupId = "dd62a277-8e16-46dc-b797-90d99ced72df"
 
     var isLoggedIn by remember {
         mutableStateOf(authRepository.isLoggedIn())
@@ -282,6 +290,30 @@ fun LaCaveApp() {
             AddWineDialog(
                 onDismiss = {
                     showAddWineDialog = false
+                },
+        
+                onSave = { name, producer, vintage,
+                           denomination, region, description, imageBytes ->
+        
+                    val wineId = wineRepository.insertWine(
+                        groupId = groupId,
+                        name = name,
+                        producer = producer,
+                        vintage = vintage,
+                        denomination = denomination,
+                        region = region,
+                        description = description
+                    )
+        
+                    wineRepository.uploadLabelPhoto(
+                        groupId = groupId,
+                        wineId = wineId,
+                        imageBytes = imageBytes
+                    )
+        
+                    wines = wineRepository.getWines()
+        
+                    showAddWineDialog = false
                 }
             )
         }
@@ -290,7 +322,16 @@ fun LaCaveApp() {
 
 @Composable
 fun AddWineDialog(
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSave: suspend (
+        String,
+        String?,
+        Int?,
+        String?,
+        String?,
+        String?,
+        ByteArray
+    ) -> Unit
 ) {
 
     var name by remember { mutableStateOf("") }
@@ -304,9 +345,16 @@ fun AddWineDialog(
         mutableStateOf<Uri?>(null)
     }
 
-    var validationError by remember {
+    var loading by remember {
+        mutableStateOf(false)
+    }
+
+    var errorMessage by remember {
         mutableStateOf<String?>(null)
     }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -316,7 +364,9 @@ fun AddWineDialog(
 
     AlertDialog(
 
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (!loading) onDismiss()
+        },
 
         title = {
             Text("Aggiungi un vino")
@@ -339,7 +389,8 @@ fun AddWineDialog(
                             onClick = {
                                 photoPicker.launch("image/*")
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loading
                         ) {
                             Text(
                                 if (photoUri == null)
@@ -355,7 +406,8 @@ fun AddWineDialog(
                             value = name,
                             onValueChange = { name = it },
                             label = { Text("Nome del vino *") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loading
                         )
                     }
 
@@ -364,7 +416,8 @@ fun AddWineDialog(
                             value = producer,
                             onValueChange = { producer = it },
                             label = { Text("Produttore") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loading
                         )
                     }
 
@@ -373,7 +426,8 @@ fun AddWineDialog(
                             value = vintage,
                             onValueChange = { vintage = it },
                             label = { Text("Annata") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loading
                         )
                     }
 
@@ -382,7 +436,8 @@ fun AddWineDialog(
                             value = denomination,
                             onValueChange = { denomination = it },
                             label = { Text("Denominazione") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loading
                         )
                     }
 
@@ -391,7 +446,8 @@ fun AddWineDialog(
                             value = region,
                             onValueChange = { region = it },
                             label = { Text("Regione") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loading
                         )
                     }
 
@@ -400,14 +456,15 @@ fun AddWineDialog(
                             value = description,
                             onValueChange = { description = it },
                             label = { Text("Descrizione") },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loading
                         )
                     }
 
                     item {
-                        validationError?.let {
+                        errorMessage?.let {
                             Text(
-                                it,
+                                text = it,
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
@@ -417,32 +474,90 @@ fun AddWineDialog(
         },
 
         confirmButton = {
+
             TextButton(
+                enabled = !loading,
                 onClick = {
-                    validationError =
-                        when {
-                            name.isBlank() ->
-                                "Inserisci il nome del vino"
 
-                            photoUri == null ->
-                                "Seleziona la fotografia dell'etichetta"
+                    if (name.isBlank()) {
+                        errorMessage = "Inserisci il nome del vino"
+                        return@TextButton
+                    }
 
-                            vintage.isNotBlank() &&
-                                vintage.toIntOrNull() == null ->
-                                "Annata non valida"
+                    if (photoUri == null) {
+                        errorMessage = "Seleziona la foto dell'etichetta"
+                        return@TextButton
+                    }
 
-                            else ->
-                                "Modulo pronto. Il salvataggio Supabase deve ancora essere collegato."
+                    val year = if (vintage.isBlank()) {
+                        null
+                    } else {
+                        vintage.toIntOrNull()
+                    }
+
+                    if (vintage.isNotBlank() && year == null) {
+                        errorMessage = "Annata non valida"
+                        return@TextButton
+                    }
+
+                    scope.launch {
+
+                        loading = true
+                        errorMessage = null
+
+                        try {
+
+                            val imageBytes = withContext(Dispatchers.IO) {
+                                context.contentResolver
+                                    .openInputStream(photoUri!!)
+                                    ?.use { it.readBytes() }
+                                    ?: error("Impossibile leggere la fotografia")
+                            }
+
+                            require(imageBytes.size <= 5 * 1024 * 1024) {
+                                "Fotografia troppo grande: massimo 5 MB"
+                            }
+
+                            onSave(
+                                name.trim(),
+                                producer.trim().ifBlank { null },
+                                year,
+                                denomination.trim().ifBlank { null },
+                                region.trim().ifBlank { null },
+                                description.trim().ifBlank { null },
+                                imageBytes
+                            )
+
+                        } catch (e: Exception) {
+
+                            errorMessage =
+                                e.message ?: "Errore durante il salvataggio"
+
+                        } finally {
+                            loading = false
                         }
+                    }
                 }
             ) {
-                Text("Salva")
+
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("SALVA")
+                }
             }
         },
 
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Annulla")
+
+            TextButton(
+                onClick = onDismiss,
+                enabled = !loading
+            ) {
+                Text("ANNULLA")
             }
         }
     )
