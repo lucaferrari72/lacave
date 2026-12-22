@@ -1,19 +1,10 @@
 
 package com.lacave.app
 
-import io.github.jan.supabase.postgrest.from
+import com.lacave.app.data.SupabaseManager
 
 object SupabaseTest {
 
-    suspend fun testConnection(): String {
-        return try {
-            SupabaseClient.client
-                .from("groups")
-                .select()
+    fun getClient() = SupabaseManager.client
 
-            "Connessione a La Cave riuscita!"
-        } catch (e: Exception) {
-            "Errore di connessione: ${e.message}"
-        }
-    }
 }
