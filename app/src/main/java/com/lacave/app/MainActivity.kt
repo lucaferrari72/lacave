@@ -162,6 +162,10 @@ fun LaCaveApp() {
             }
         )
     } else {
+        var showAddWineDialog by remember {
+            mutableStateOf(false)
+        }
+        
         Scaffold(
                 floatingActionButton = {
                 if (selectedTab == 0 || selectedTab == 1) {
