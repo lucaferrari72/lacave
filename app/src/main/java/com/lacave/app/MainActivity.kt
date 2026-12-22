@@ -1,6 +1,8 @@
 
 package com.lacave.app
 
+import android.net.Uri
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
