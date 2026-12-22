@@ -2,9 +2,24 @@
 package com.lacave.app.data
 
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 import kotlin.time.Duration.Companion.minutes
 import java.util.UUID
+
+@Serializable
+private data class UpdateWineLabelParams(
+    @SerialName("p_group_id")
+    val groupId: String,
+
+    @SerialName("p_wine_id")
+    val wineId: String,
+
+    @SerialName("p_label_photo")
+    val labelPhoto: String
+)
 
 class WineRepository {
 
@@ -52,12 +67,20 @@ class WineRepository {
 
         val path = "$groupId/$wineId/${UUID.randomUUID()}.jpg"
 
+        // Caricamento fotografia
         client.storage
             .from("wine-labels")
-            .upload(
-                path = path,
-                data = imageBytes
+            .upload(path, imageBytes)
+
+        // Aggiornamento database tramite RPC
+        client.postgrest.rpc(
+            "update_wine_label_photo",
+            UpdateWineLabelParams(
+                groupId = groupId,
+                wineId = wineId,
+                labelPhoto = path
             )
+        )
 
         return path
     }
