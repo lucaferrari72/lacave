@@ -163,6 +163,17 @@ fun LaCaveApp() {
         )
     } else {
         Scaffold(
+                floatingActionButton = {
+                if (selectedTab == 0 || selectedTab == 1) {
+                    FloatingActionButton(
+                        onClick = {
+                            showAddWineDialog = true
+                        }
+                    ) {
+                        Text("+")
+                    }
+                }
+            },
             bottomBar = {
                 NavigationBar {
                     val tabs = listOf(
