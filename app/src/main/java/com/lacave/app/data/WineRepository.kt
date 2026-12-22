@@ -2,51 +2,25 @@
 package com.lacave.app.data
 
 import io.github.jan.supabase.postgrest.from
-import kotlin.time.Duration.Companion.minutes
 
 class WineRepository {
 
     private val client = SupabaseManager.client
 
-    suspend fun getWines(): List<WineWithImage> {
-
-        val wines = client
+    suspend fun getWines(): List<Wine> {
+        return client
             .from("wines")
             .select()
             .decodeList<Wine>()
-
-        return wines.map { wine ->
-
-            val imageUrl = wine.labelPhoto?.let { path ->
-
-                if (path.startsWith("http")) {
-                    path
-                } else {
-                    client.storage
-                        .from("wine-labels")
-                        .createSignedUrl(
-                            path = path,
-                            expiresIn = 60.minutes
-                        )
-                }
-            }
-
-            WineWithImage(
-                wine = wine,
-                imageUrl = imageUrl
-            )
-        }
     }
 
-    suspend fun searchWines(query: String): List<WineWithImage> {
+    suspend fun searchWines(query: String): List<Wine> {
 
-        val allWines = getWines()
+        val wines = getWines()
 
-        if (query.isBlank()) return allWines
+        if (query.isBlank()) return wines
 
-        return allWines.filter { item ->
-
-            val wine = item.wine
+        return wines.filter { wine ->
 
             listOfNotNull(
                 wine.name,
@@ -55,8 +29,8 @@ class WineRepository {
                 wine.region,
                 wine.country,
                 wine.vintage?.toString()
-            ).any {
-                it.contains(query, ignoreCase = true)
+            ).any { value ->
+                value.contains(query, ignoreCase = true)
             }
         }
     }
