@@ -2,7 +2,7 @@
 package com.lacave.app.data
 
 import io.github.jan.supabase.postgrest.from
-
+import io.github.jan.supabase.postgrest.query.filter.eq
 import io.github.jan.supabase.storage.storage
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.Serializable
@@ -45,6 +45,7 @@ class WineRepository {
         }
     }
 
+    
 suspend fun uploadLabelPhoto(
     groupId: String,
     wineId: String,
@@ -72,8 +73,9 @@ suspend fun uploadLabelPhoto(
         client.from("wines").update(
             WineLabelPhotoUpdate(path)
         ) {
-            filter("id") {
-                eq(wineId)
+            filter {
+                eq("id", wineId)
+                eq("group_id", groupId)
             }
         }
     } catch (e: Exception) {
@@ -85,6 +87,8 @@ suspend fun uploadLabelPhoto(
 
     return path
 }
+
+
     suspend fun getLabelPhotoUrl(path: String): String {
         return client.storage
             .from("wine-labels")
