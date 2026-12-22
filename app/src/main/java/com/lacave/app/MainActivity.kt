@@ -1,6 +1,10 @@
 
 package com.lacave.app
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,6 +34,65 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+
+private fun readLabelImage(
+    context: android.content.Context,
+    uri: Uri
+): ByteArray {
+
+    val bitmap = context.contentResolver
+        .openInputStream(uri)
+        ?.use { BitmapFactory.decodeStream(it) }
+        ?: error("Impossibile aprire la fotografia")
+
+    val maxDimension = 2000
+    val scale = minOf(
+        1f,
+        maxDimension.toFloat() /
+            maxOf(bitmap.width, bitmap.height)
+    )
+
+    val resized = if (scale < 1f) {
+        Bitmap.createScaledBitmap(
+            bitmap,
+            (bitmap.width * scale).toInt(),
+            (bitmap.height * scale).toInt(),
+            true
+        )
+    } else {
+        bitmap
+    }
+
+    var quality = 85
+    var bytes: ByteArray
+
+    do {
+        val output = ByteArrayOutputStream()
+
+        resized.compress(
+            Bitmap.CompressFormat.JPEG,
+            quality,
+            output
+        )
+
+        bytes = output.toByteArray()
+        quality -= 10
+
+    } while (bytes.size > 5 * 1024 * 1024 && quality >= 45)
+
+    if (resized !== bitmap) resized.recycle()
+    bitmap.recycle()
+
+    require(bytes.size <= 5 * 1024 * 1024) {
+        "Impossibile ridurre la fotografia sotto 5 MB"
+    }
+
+    return bytes
+}
+
+
+
 
 @Composable
 fun LaCaveApp() {
