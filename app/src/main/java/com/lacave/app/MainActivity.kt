@@ -546,7 +546,26 @@ fun AddWineDialog(
                         strokeWidth = 2.dp
                     )
                 } else {
+                    TextButton(
+                    enabled = !loading,
+                    onClick = {
+                        android.util.Log.d("LACAVE_SAVE", "PULSANTE PREMUTO")
+                
+                        if (name.isBlank()) {
+                            errorMessage = "Inserisci il nome del vino"
+                            return@TextButton
+                        }
+                
+                        if (photoUri == null) {
+                            errorMessage = "Seleziona la fotografia"
+                            return@TextButton
+                        }
+                
+                        errorMessage = "Pulsante funzionante: dati pronti per il salvataggio"
+                    }
+                ) {
                     Text("SALVA")
+                }
                 }
             }
         },
