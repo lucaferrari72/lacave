@@ -10,14 +10,6 @@ import io.github.jan.supabase.storage.Storage
 object SupabaseManager {
 
     val client by lazy {
-        require(BuildConfig.SUPABASE_URL.isNotBlank()) {
-            "SUPABASE_URL non configurato"
-        }
-
-        require(BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()) {
-            "SUPABASE_PUBLISHABLE_KEY non configurata"
-        }
-
         createSupabaseClient(
             supabaseUrl = BuildConfig.SUPABASE_URL,
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
