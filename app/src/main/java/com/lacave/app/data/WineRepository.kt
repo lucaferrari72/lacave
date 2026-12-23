@@ -97,6 +97,35 @@ class WineRepository {
             )
     }
 
+    
+suspend fun saveWineEmbedding(
+        wineId: String,
+        embedding: FloatArray
+    ) {
+        require(embedding.size == 512) {
+            "Embedding non valido: attesi 512 valori, ricevuti ${embedding.size}"
+        }
+    
+        require(embedding.all { it.isFinite() }) {
+            "Embedding contiene valori non validi"
+        }
+    
+        val vector = embedding.joinToString(
+            prefix = "[",
+            postfix = "]"
+        )
+    
+        val data = buildJsonObject {
+            put("wine_id", wineId)
+            put("embedding", vector)
+        }
+    
+        client
+            .from("wine_label_embeddings")
+            .insert(data)
+    }
+
+
     suspend fun searchWines(query: String): List<Wine> {
 
         val wines = getWines()
