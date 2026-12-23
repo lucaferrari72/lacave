@@ -1,5 +1,8 @@
 package com.lacave.app
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
+
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +24,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -366,8 +368,8 @@ fun LaCaveApp() {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.CameraAlt,
-                                contentDescription = null
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = "Cerca con etichetta"
                             )
                     
                             Spacer(Modifier.width(8.dp))
