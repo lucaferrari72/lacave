@@ -499,6 +499,26 @@ fun AddWineDialog(
             }
         },
         confirmButton = {
+    Button(
+        onClick = {
+            android.util.Log.d(
+                "LACAVE_DEBUG",
+                "CLICK SALVA INTERCETTATO!"
+            )
+
+            android.widget.Toast.makeText(
+                context,
+                "CLICK SALVA FUNZIONA!",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
+    ) {
+        Text("SALVA - TEST")
+    }
+},
+        
+/*        
+        confirmButton = {
             TextButton(
                 enabled = !loading,
                 onClick = {
@@ -561,7 +581,7 @@ fun AddWineDialog(
             ) {
                 Text("SALVA")
             }
-        },
+        },*/
         dismissButton = {
 
             TextButton(
