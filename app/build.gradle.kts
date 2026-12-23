@@ -69,6 +69,8 @@ android {
 }
 
 dependencies {
+
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation("io.github.jan-tennert.supabase:storage-kt:3.5.0")
     implementation(libs.androidx.activity.compose)
