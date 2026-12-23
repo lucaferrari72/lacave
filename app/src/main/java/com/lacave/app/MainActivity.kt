@@ -1,8 +1,5 @@
 package com.lacave.app
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.activity.result.contract.ActivityResultContracts
@@ -367,11 +364,9 @@ fun LaCaveApp() {
                             enabled = !scanningLabel,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.CameraAlt,
-                                contentDescription = "Cerca con etichetta"
-                            )
-                    
+                            
+                            Text("📷", style = MaterialTheme.typography.titleLarge)
+                            
                             Spacer(Modifier.width(8.dp))
                     
                             Text("CERCA CON ETICHETTA")
