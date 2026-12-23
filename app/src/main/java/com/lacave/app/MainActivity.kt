@@ -1,5 +1,7 @@
 package com.lacave.app
 
+import android.graphics.BitmapFactory
+
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.activity.result.contract.ActivityResultContracts
@@ -176,44 +178,6 @@ fun LaCaveApp() {
     
         } else {
             scanningLabel = false
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        try {
-            val bitmap = android.graphics.Bitmap.createBitmap(
-                256,
-                256,
-                android.graphics.Bitmap.Config.ARGB_8888
-            )
-    
-            val embedding =
-                com.lacave.app.data.MobileClipModel
-                    .generateEmbedding(context, bitmap)
-    
-            val norm = kotlin.math.sqrt(
-                embedding.sumOf {
-                    it.toDouble() * it.toDouble()
-                }
-            )
-    
-            android.util.Log.d(
-                "MOBILECLIP_TEST",
-                """
-                Dimensione: ${embedding.size}
-                Primo valore: ${embedding[0]}
-                Norma: $norm
-                """.trimIndent()
-            )
-    
-            bitmap.recycle()
-    
-        } catch (e: Exception) {
-            android.util.Log.e(
-                "MOBILECLIP_TEST",
-                "Errore generazione embedding",
-                e
-            )
         }
     }
 
@@ -521,14 +485,15 @@ fun LaCaveApp() {
                 onDismiss = {
                     showAddWineDialog = false
                 },
+                
                 onSave = { name, producer, vintage,
                            denomination, region, description, imageBytes ->
-        
+                
                     try {
                         loading = true
                         errorMessage = null
-        
-                        // 1. Inserimento del vino
+                
+                        // 1. Inserimento del vino nel database
                         val wineId = wineRepository.insertWine(
                             groupId = groupId,
                             name = name,
@@ -538,27 +503,58 @@ fun LaCaveApp() {
                             region = region,
                             description = description
                         )
-        
-                        // 2. Upload della fotografia
-                        /*
-                        wineRepository.uploadLabelPhoto(
-                            groupId = groupId,
-                            wineId = wineId,
-                            imageBytes = imageBytes
-                        )
-                        */
+                
+                        // 2. Se esiste una fotografia, la carichiamo
+                        //    e generiamo il relativo embedding.
                         if (imageBytes.isNotEmpty()) {
+                
+                            // Upload fotografia su Supabase Storage
                             wineRepository.uploadLabelPhoto(
                                 groupId = groupId,
                                 wineId = wineId,
                                 imageBytes = imageBytes
                             )
+                
+                            // Conversione fotografia in Bitmap
+                            val bitmap = withContext(Dispatchers.IO) {
+                                BitmapFactory.decodeByteArray(
+                                    imageBytes,
+                                    0,
+                                    imageBytes.size
+                                ) ?: error("Impossibile decodificare la fotografia")
+                            }
+                
+                            try {
+                                // Generazione embedding MobileCLIP2
+                                val embedding =
+                                    com.lacave.app.data.MobileClipModel
+                                        .generateEmbedding(context, bitmap)
+                
+                                android.util.Log.d(
+                                    "MOBILECLIP",
+                                    "Embedding generato: ${embedding.size} valori"
+                                )
+                
+                                // Salvataggio embedding su Supabase
+                                wineRepository.saveWineEmbedding(
+                                    wineId = wineId,
+                                    embedding = embedding
+                                )
+                
+                                android.util.Log.d(
+                                    "MOBILECLIP",
+                                    "Embedding salvato per vino $wineId"
+                                )
+                
+                            } finally {
+                                bitmap.recycle()
+                            }
                         }
-
-        
-                        // 3. Aggiornamento elenco
+                
+                        // 3. Aggiornamento elenco vini
                         wines = wineRepository.getWines()
-
+                
+                        // 4. Aggiornamento URL fotografie
                         wineImageUrls = wines.mapNotNull { wine ->
                             wine.labelPhoto?.let { path ->
                                 try {
@@ -568,16 +564,27 @@ fun LaCaveApp() {
                                 }
                             }
                         }.toMap()
-        
+                
                         showAddWineDialog = false
-        
+                
                     } catch (e: Exception) {
-                        errorMessage = e.message ?: "Errore durante il salvataggio"
+                
+                        errorMessage =
+                            e.message ?: "Errore durante il salvataggio"
+                
+                        android.util.Log.e(
+                            "LACAVE_SAVE",
+                            "Errore salvataggio vino",
+                            e
+                        )
+                
                         throw e
+                
                     } finally {
                         loading = false
                     }
                 }
+
             )
         }
 
