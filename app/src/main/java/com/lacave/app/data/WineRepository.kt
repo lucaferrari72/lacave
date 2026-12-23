@@ -38,7 +38,6 @@ class WineRepository {
 
     suspend fun searchSimilarWines(
         embedding: FloatArray,
-        groupId: String,
         limit: Int = 10,
         minSimilarity: Double = 0.0
     ): List<SimilarWine> {
@@ -56,12 +55,10 @@ class WineRepository {
             postfix = "]"
         )
     
-        // Ricerca vettoriale su Supabase
         val matches = client.postgrest.rpc(
             function = "search_similar_wines",
             parameters = buildJsonObject {
                 put("p_embedding", vector)
-                put("p_group_id", groupId)
                 put("p_match_count", limit)
                 put("p_min_similarity", minSimilarity)
             }
@@ -69,10 +66,8 @@ class WineRepository {
     
         if (matches.isEmpty()) return emptyList()
     
-        // Recupera i dati completi dei vini
         val wines = getWines().associateBy { it.id }
     
-        // Mantiene l'ordine di similarità restituito da Supabase
         return matches.mapNotNull { match ->
             wines[match.wineId]?.let { wine ->
                 SimilarWine(
