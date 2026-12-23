@@ -115,7 +115,7 @@ fun LaCaveApp() {
 
     val context = LocalContext.current
     
-
+    
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
@@ -127,59 +127,66 @@ fun LaCaveApp() {
             scanningLabel = true
             errorMessage = null
     
-            try {
-                val image = InputImage.fromFilePath(
-                    context,
-                    photoUri
-                )
+            scope.launch {
+                try {
+                    // Legge la fotografia
+                    val bitmap = withContext(Dispatchers.IO) {
+                        context.contentResolver
+                            .openInputStream(photoUri)
+                            ?.use {
+                                BitmapFactory.decodeStream(it)
+                            }
+                            ?: error("Impossibile leggere la fotografia")
+                    } ?: error("Impossibile decodificare la fotografia")
     
-                val recognizer = TextRecognition.getClient(
-                    TextRecognizerOptions.DEFAULT_OPTIONS
-                )
+                    try {
+                        // Genera embedding MobileCLIP2
+                        val embedding =
+                            com.lacave.app.data.MobileClipModel
+                                .generateEmbedding(context, bitmap)
     
-                recognizer.process(image)
-                    .addOnSuccessListener { visionText ->
-    
-                        val recognizedText = visionText.text
-    
-                        labelSearchText = recognizedText
-    
-                        val results = searchWinesByLabel(
-                            wines,
-                            recognizedText
+                        // Ricerca visiva su Supabase
+                        val results = wineRepository.searchSimilarWines(
+                            embedding = embedding,
+                            limit = 10,
+                            minSimilarity = 0.0
                         )
     
-                        labelSearchResults = results
+                        // Aggiorna i vini visualizzati
+                        labelSearchResults = results.map { it.wine }
+    
+                        labelSearchText = ""
     
                         if (results.isEmpty()) {
-                            errorMessage =
-                                "Nessun vino corrispondente trovato nella cantina."
+                            errorMessage = "Nessun vino simile trovato."
                         }
     
-                        scanningLabel = false
-                        recognizer.close()
-                    }
-                    .addOnFailureListener { exception ->
-    
-                        errorMessage =
-                            "Errore nel riconoscimento: ${exception.message}"
-    
-                        scanningLabel = false
-                        recognizer.close()
+                    } finally {
+                        bitmap.recycle()
                     }
     
-            } catch (e: Exception) {
+                } catch (e: Exception) {
     
-                errorMessage =
-                    e.message ?: "Impossibile leggere la fotografia"
+                    errorMessage =
+                        e.message ?: "Errore durante la ricerca visiva"
     
-                scanningLabel = false
+                    android.util.Log.e(
+                        "MOBILECLIP_SEARCH",
+                        "Errore ricerca",
+                        e
+                    )
+    
+                } finally {
+                    scanningLabel = false
+                }
             }
     
         } else {
             scanningLabel = false
         }
     }
+
+    
 
     LaunchedEffect(isLoggedIn) {
         if (isLoggedIn) {
