@@ -311,11 +311,21 @@ fun LaCaveApp() {
                         )
         
                         // 2. Upload della fotografia
+                        /*
                         wineRepository.uploadLabelPhoto(
                             groupId = groupId,
                             wineId = wineId,
                             imageBytes = imageBytes
                         )
+                        */
+                        if (imageBytes.isNotEmpty()) {
+                            wineRepository.uploadLabelPhoto(
+                                groupId = groupId,
+                                wineId = wineId,
+                                imageBytes = imageBytes
+                            )
+                        }
+
         
                         // 3. Aggiornamento elenco
                         wines = wineRepository.getWines()
