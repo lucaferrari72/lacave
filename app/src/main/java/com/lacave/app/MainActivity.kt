@@ -498,72 +498,70 @@ fun AddWineDialog(
                 }
             }
         },
-confirmButton = {
-    TextButton(
-        enabled = !loading,
-        onClick = {
-            if (name.isBlank()) {
-                errorMessage = "Inserisci il nome del vino"
-                return@TextButton
-            }
-
-            if (photoUri == null) {
-                errorMessage = "Seleziona la foto dell'etichetta"
-                return@TextButton
-            }
-
-            val year = if (vintage.isBlank()) {
-                null
-            } else {
-                vintage.toIntOrNull()
-            }
-
-            if (vintage.isNotBlank() && year == null) {
-                errorMessage = "Annata non valida"
-                return@TextButton
-            }
-
-            scope.launch {
-                loading = true
-                errorMessage = null
-
-                try {
-                    val imageBytes = withContext(Dispatchers.IO) {
-                        context.contentResolver
-                            .openInputStream(photoUri!!)
-                            ?.use { it.readBytes() }
-                            ?: error("Impossibile leggere la fotografia")
+        confirmButton = {
+            TextButton(
+                enabled = !loading,
+                onClick = {
+                    if (name.isBlank()) {
+                        errorMessage = "Inserisci il nome del vino"
+                        return@TextButton
                     }
-
-                    // 1. Inserisce il vino nel database
-                    val wineId = onSaveWine(
-                        name.trim(),
-                        producer.trim().ifBlank { null },
-                        year,
-                        denomination.trim().ifBlank { null },
-                        region.trim().ifBlank { null },
-                        description.trim().ifBlank { null }
-                    )
-
-                    // 2. Carica la fotografia e aggiorna label_photo
-                    onUploadPhoto(wineId, imageBytes)
-
-                    // 3. Ricarica la cantina e chiude il dialogo
-                    onComplete()
-
-                } catch (e: Exception) {
-                    errorMessage = e.message ?: "Errore durante il salvataggio"
-                } finally {
-                    loading = false
+        
+                    if (photoUri == null) {
+                        errorMessage = "Seleziona la foto dell'etichetta"
+                        return@TextButton
+                    }
+        
+                    val year = if (vintage.isBlank()) {
+                        null
+                    } else {
+                        vintage.toIntOrNull()
+                    }
+        
+                    if (vintage.isNotBlank() && year == null) {
+                        errorMessage = "Annata non valida"
+                        return@TextButton
+                    }
+        
+                    scope.launch {
+                        loading = true
+                        errorMessage = null
+        
+                        try {
+                            // Legge la fotografia
+                            val imageBytes = withContext(Dispatchers.IO) {
+                                context.contentResolver
+                                    .openInputStream(photoUri!!)
+                                    ?.use { it.readBytes() }
+                                    ?: error("Impossibile leggere la fotografia")
+                            }
+        
+                            // Salva il vino e carica la fotografia
+                            onSave(
+                                name.trim(),
+                                producer.trim().ifBlank { null },
+                                year,
+                                denomination.trim().ifBlank { null },
+                                region.trim().ifBlank { null },
+                                description.trim().ifBlank { null },
+                                imageBytes
+                            )
+        
+                            // Chiude il dialogo dopo il salvataggio
+                            onDismiss()
+        
+                        } catch (e: Exception) {
+                            errorMessage =
+                                e.message ?: "Errore durante il salvataggio"
+                        } finally {
+                            loading = false
+                        }
+                    }
                 }
+            ) {
+                Text("SALVA")
             }
-        }
-    ) {
-        Text("SALVA")
-    }
-},
-
-
+        },
         dismissButton = {
 
             TextButton(
