@@ -102,7 +102,7 @@ fun LaCaveApp() {
     }
     
     var labelSearchResults by remember {
-        mutableStateOf<List<Wine>?>(null)
+        mutableStateOf<List<com.lacave.app.data.SimilarWine>?>(null)
     }
     
     var labelSearchText by remember {
@@ -153,7 +153,8 @@ fun LaCaveApp() {
                         )
     
                         // Aggiorna i vini visualizzati
-                        labelSearchResults = results.map { it.wine }
+                        // labelSearchResults = results.map { it.wine }
+                        labelSearchResults = results
     
                         labelSearchText = ""
     
@@ -406,16 +407,56 @@ fun LaCaveApp() {
                     
                         Spacer(Modifier.height(12.dp))
                     
-                        val displayedWines = labelSearchResults ?: wines
-                    
+                        
                         if (loading) {
                             CircularProgressIndicator()
-                        } else if (displayedWines.isEmpty()) {
+                        } else if (labelSearchResults != null) {
+                        
+                            val results = labelSearchResults!!
+                        
+                            if (results.isEmpty()) {
+                                Text("Nessun vino simile trovato.")
+                            } else {
+                                LazyColumn {
+                                    items(
+                                        items = results,
+                                        key = { it.wine.id }
+                                    ) { result ->
+                        
+                                        Column {
+                                            Text(
+                                                text = "Similarità: ${
+                                                    "%.1f".format(
+                                                        java.util.Locale.ITALY,
+                                                        result.similarity * 100
+                                                    )
+                                                }%",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(
+                                                    start = 8.dp,
+                                                    top = 8.dp
+                                                )
+                                            )
+                        
+                                            WineCard(
+                                                wine = result.wine,
+                                                imageUrl = wineImageUrls[result.wine.id],
+                                                onImageClick = {
+                                                    selectedWine = result.wine
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        
+                        } else if (wines.isEmpty()) {
                             Text("Nessun vino trovato.")
                         } else {
                             LazyColumn {
                                 items(
-                                    items = displayedWines,
+                                    items = wines,
                                     key = { it.id }
                                 ) { wine ->
                                     WineCard(
@@ -428,6 +469,7 @@ fun LaCaveApp() {
                                 }
                             }
                         }
+
                     }
 
                     2 -> {
