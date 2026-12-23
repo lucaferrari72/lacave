@@ -181,12 +181,39 @@ fun LaCaveApp() {
 
     LaunchedEffect(Unit) {
         try {
-            val result = com.lacave.app.data.MobileClipModel.inspect(
-                context
+            val bitmap = android.graphics.Bitmap.createBitmap(
+                256,
+                256,
+                android.graphics.Bitmap.Config.ARGB_8888
             )
-            android.util.Log.d("MOBILECLIP", result)
+    
+            val embedding =
+                com.lacave.app.data.MobileClipModel
+                    .generateEmbedding(context, bitmap)
+    
+            val norm = kotlin.math.sqrt(
+                embedding.sumOf {
+                    it.toDouble() * it.toDouble()
+                }
+            )
+    
+            android.util.Log.d(
+                "MOBILECLIP_TEST",
+                """
+                Dimensione: ${embedding.size}
+                Primo valore: ${embedding[0]}
+                Norma: $norm
+                """.trimIndent()
+            )
+    
+            bitmap.recycle()
+    
         } catch (e: Exception) {
-            android.util.Log.e("MOBILECLIP", "Errore modello", e)
+            android.util.Log.e(
+                "MOBILECLIP_TEST",
+                "Errore generazione embedding",
+                e
+            )
         }
     }
 
