@@ -69,6 +69,9 @@ android {
 }
 
 dependencies {
+
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation(platform(libs.androidx.compose.bom))
