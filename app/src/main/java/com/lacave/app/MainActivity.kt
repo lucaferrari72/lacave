@@ -72,6 +72,14 @@ fun LaCaveApp() {
         mutableStateOf(false)
     }
 
+    var selectedWine by remember {
+        mutableStateOf<Wine?>(null)
+    }
+    
+    var wineImageUrls by remember {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+
     LaunchedEffect(isLoggedIn) {
         if (isLoggedIn) {
             loading = true
@@ -79,6 +87,17 @@ fun LaCaveApp() {
 
             try {
                 wines = wineRepository.getWines()
+
+                wineImageUrls = wines.mapNotNull { wine ->
+                        wine.labelPhoto?.let { path ->
+                        try {
+                            wine.id to wineRepository.getLabelPhotoUrl(path)
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                }.toMap()
+                
             } catch (e: Exception) {
                 errorMessage =
                     e.message ?: "Errore nel caricamento dei vini"
@@ -199,8 +218,14 @@ fun LaCaveApp() {
                         if (loading) {
                             CircularProgressIndicator()
                         } else {
-                            wines.takeLast(3).forEach {
-                                WineCard(it)
+                            wines.takeLast(3).forEach { wine ->
+                                WineCard(
+                                    wine = wine,
+                                    imageUrl = wineImageUrls[wine.id],
+                                    onImageClick = {
+                                        selectedWine = wine
+                                    }
+                                )
                             }
                         }
                     }
@@ -224,7 +249,13 @@ fun LaCaveApp() {
                                     items = wines,
                                     key = { it.id }
                                 ) { wine ->
-                                    WineCard(wine)
+                                    WineCard(
+                                        wine = wine,
+                                        imageUrl = wineImageUrls[wine.id],
+                                        onImageClick = {
+                                            selectedWine = wine
+                                        }
+                                    )
                                 }
                             }
                         }
