@@ -1,6 +1,9 @@
 
 package com.lacave.app.data
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -9,6 +12,18 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.minutes
 import java.util.UUID
+
+@Serializable
+data class WineEmbeddingMatch(
+    @SerialName("wine_id")
+    val wineId: String,
+    val similarity: Double
+)
+
+data class SimilarWine(
+    val wine: Wine,
+    val similarity: Double
+)
 
 class WineRepository {
 
@@ -19,6 +34,53 @@ class WineRepository {
             .from("wines")
             .select()
             .decodeList<Wine>()
+    }
+
+    suspend fun searchSimilarWines(
+        embedding: FloatArray,
+        groupId: String,
+        limit: Int = 10,
+        minSimilarity: Double = 0.0
+    ): List<SimilarWine> {
+    
+        require(embedding.size == 512) {
+            "Embedding non valido: attesi 512 valori"
+        }
+    
+        require(embedding.all { it.isFinite() }) {
+            "Embedding contiene valori non validi"
+        }
+    
+        val vector = embedding.joinToString(
+            prefix = "[",
+            postfix = "]"
+        )
+    
+        // Ricerca vettoriale su Supabase
+        val matches = client.postgrest.rpc(
+            function = "search_similar_wines",
+            parameters = buildJsonObject {
+                put("p_embedding", vector)
+                put("p_group_id", groupId)
+                put("p_match_count", limit)
+                put("p_min_similarity", minSimilarity)
+            }
+        ).decodeList<WineEmbeddingMatch>()
+    
+        if (matches.isEmpty()) return emptyList()
+    
+        // Recupera i dati completi dei vini
+        val wines = getWines().associateBy { it.id }
+    
+        // Mantiene l'ordine di similarità restituito da Supabase
+        return matches.mapNotNull { match ->
+            wines[match.wineId]?.let { wine ->
+                SimilarWine(
+                    wine = wine,
+                    similarity = match.similarity
+                )
+            }
+        }
     }
 
     suspend fun insertWine(
