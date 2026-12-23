@@ -182,7 +182,7 @@ fun LaCaveApp() {
     LaunchedEffect(Unit) {
         try {
             val result = com.lacave.app.data.MobileClipModel.inspect(
-                LocalContext.current
+                context
             )
             android.util.Log.d("MOBILECLIP", result)
         } catch (e: Exception) {
