@@ -522,12 +522,24 @@ confirmButton = {
                         "LACAVE_DEBUG",
                         "2 - INIZIO SALVATAGGIO"
                     )
-
+                    /*
+                    // per rendere la foto obbligatoria
                     val imageBytes = withContext(Dispatchers.IO) {
                         context.contentResolver
                             .openInputStream(photoUri!!)
                             ?.use { it.readBytes() }
                             ?: error("Impossibile leggere la foto")
+                    }
+                    */
+                    val imageBytes = if (photoUri != null) {
+                        withContext(Dispatchers.IO) {
+                            context.contentResolver
+                                .openInputStream(photoUri!!)
+                                ?.use { it.readBytes() }
+                                ?: ByteArray(0)
+                        }
+                    } else {
+                        ByteArray(0)
                     }
 
                     android.util.Log.d(
