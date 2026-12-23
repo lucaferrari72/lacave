@@ -55,6 +55,7 @@ class WineRepository {
             postfix = "]"
         )
     
+        // Ricerca vettoriale globale su Supabase
         val matches = client.postgrest.rpc(
             function = "search_similar_wines",
             parameters = buildJsonObject {
@@ -66,8 +67,14 @@ class WineRepository {
     
         if (matches.isEmpty()) return emptyList()
     
-        val wines = getWines().associateBy { it.id }
+        // Recupera i vini corrispondenti
+        val wines = client
+            .from("wines")
+            .select()
+            .decodeList<Wine>()
+            .associateBy { it.id }
     
+        // Mantiene l'ordine di similarità
         return matches.mapNotNull { match ->
             wines[match.wineId]?.let { wine ->
                 SimilarWine(
@@ -77,6 +84,7 @@ class WineRepository {
             }
         }
     }
+
 
     suspend fun insertWine(
         groupId: String,
