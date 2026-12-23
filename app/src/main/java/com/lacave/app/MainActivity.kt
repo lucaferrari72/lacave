@@ -114,6 +114,7 @@ fun LaCaveApp() {
             }
         } else {
             wines = emptyList()
+            wineImageUrls = emptyMap()
         }
     }
 
@@ -368,6 +369,16 @@ fun LaCaveApp() {
         
                         // 3. Aggiornamento elenco
                         wines = wineRepository.getWines()
+
+                        wineImageUrls = wines.mapNotNull { wine ->
+                            wine.labelPhoto?.let { path ->
+                                try {
+                                    wine.id to wineRepository.getLabelPhotoUrl(path)
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }
+                        }.toMap()
         
                         showAddWineDialog = false
         
@@ -381,19 +392,97 @@ fun LaCaveApp() {
             )
         }
 
-
-
-
-
-
-        
-        
-
-
-
-        
+        selectedWine?.let { wine ->
+            WineDetailDialog(
+                wine = wine,
+                imageUrl = wineImageUrls[wine.id],
+                onDismiss = {
+                    selectedWine = null
+                }
+            )
+        }
     }
 }
+
+
+@Composable
+fun WineDetailDialog(
+    wine: Wine,
+    imageUrl: String?,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+
+        title = {
+            Text(wine.name)
+        },
+
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 500.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+
+                if (!imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = "Etichetta ${wine.name}",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("🍷", style = MaterialTheme.typography.displayLarge)
+                    }
+                }
+
+                Text(
+                    wine.producer ?: "Produttore non indicato",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Text("Annata: ${wine.vintage ?: "N.D."}")
+                Text("Denominazione: ${wine.denomination ?: "N.D."}")
+                Text("Regione: ${wine.region ?: "N.D."}")
+                Text("Paese: ${wine.country ?: "N.D."}")
+
+                Text(
+                    "Vitigni: ${wine.grapeVarieties?.joinToString(", ") ?: "N.D."}"
+                )
+
+                Text("Alcol: ${wine.alcohol?.let { "$it%" } ?: "N.D."}")
+
+                Divider()
+
+                Text(
+                    "Descrizione",
+                    style = MaterialTheme.typography.titleSmall
+                )
+
+                Text(wine.description ?: "Nessuna descrizione disponibile")
+            }
+        },
+
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("CHIUDI")
+            }
+        }
+    )
+}
+
 
 @Composable
 fun AddWineDialog(
@@ -809,36 +898,68 @@ fun LoginScreen(
     }
 }
 
-@Composable
-fun WineCard(wine: Wine) {
 
+@Composable
+fun WineCard(
+    wine: Wine,
+    imageUrl: String?,
+    onImageClick: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
     ) {
-
-        Column(
-            modifier = Modifier.padding(16.dp)
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top
         ) {
+            Box(
+                modifier = Modifier
+                    .width(110.dp)
+                    .height(145.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onImageClick() },
+                contentAlignment = Alignment.Center
+            ) {
+                if (!imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = "Etichetta ${wine.name}",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("🍷", style = MaterialTheme.typography.displayMedium)
+                        }
+                    }
+                }
+            }
 
-            Text(
-                wine.name,
-                style = MaterialTheme.typography.titleMedium
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    wine.name,
+                    style = MaterialTheme.typography.titleMedium
+                )
 
-            Text(
-                wine.producer ?: "Produttore non indicato",
-                style = MaterialTheme.typography.bodyMedium
-            )
+                Text(wine.producer ?: "Produttore non indicato")
+                Text("Annata: ${wine.vintage ?: "N.D."}")
 
-            Text(
-                "Annata: ${wine.vintage ?: "N.D."}",
-                style = MaterialTheme.typography.bodySmall
-            )
+                wine.region?.let { Text(it) }
 
-            wine.region?.let {
-                Text(it)
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    wine.description ?: "Nessuna descrizione disponibile",
+                    maxLines = 4,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
     }
