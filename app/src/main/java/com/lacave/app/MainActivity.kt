@@ -112,6 +112,7 @@ fun LaCaveApp() {
     }
 
     val context = LocalContext.current
+    
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -175,6 +176,17 @@ fun LaCaveApp() {
     
         } else {
             scanningLabel = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val result = com.lacave.app.data.MobileClipModel.inspect(
+                LocalContext.current
+            )
+            android.util.Log.d("MOBILECLIP", result)
+        } catch (e: Exception) {
+            android.util.Log.e("MOBILECLIP", "Errore modello", e)
         }
     }
 
