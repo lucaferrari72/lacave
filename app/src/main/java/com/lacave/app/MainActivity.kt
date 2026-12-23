@@ -1,5 +1,14 @@
 package com.lacave.app
 
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
+import java.text.Normalizer
+
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.clickable
@@ -8,7 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -86,6 +94,89 @@ fun LaCaveApp() {
     
     var wineImageUrls by remember {
         mutableStateOf<Map<String, String>>(emptyMap())
+    }
+
+    var labelPhotoUri by remember {
+        mutableStateOf<Uri?>(null)
+    }
+    
+    var labelSearchResults by remember {
+        mutableStateOf<List<Wine>?>(null)
+    }
+    
+    var labelSearchText by remember {
+        mutableStateOf("")
+    }
+    
+    var scanningLabel by remember {
+        mutableStateOf(false)
+    }
+
+    val context = LocalContext.current
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+    
+        val photoUri = labelPhotoUri
+    
+        if (success && photoUri != null) {
+    
+            scanningLabel = true
+            errorMessage = null
+    
+            try {
+                val image = InputImage.fromFilePath(
+                    context,
+                    photoUri
+                )
+    
+                val recognizer = TextRecognition.getClient(
+                    TextRecognizerOptions.DEFAULT_OPTIONS
+                )
+    
+                recognizer.process(image)
+                    .addOnSuccessListener { visionText ->
+    
+                        val recognizedText = visionText.text
+    
+                        labelSearchText = recognizedText
+    
+                        val results = searchWinesByLabel(
+                            wines,
+                            recognizedText
+                        )
+    
+                        labelSearchResults = results
+    
+                        if (results.isEmpty()) {
+                            errorMessage =
+                                "Nessun vino corrispondente trovato nella cantina."
+                        }
+    
+                        scanningLabel = false
+                        recognizer.close()
+                    }
+                    .addOnFailureListener { exception ->
+    
+                        errorMessage =
+                            "Errore nel riconoscimento: ${exception.message}"
+    
+                        scanningLabel = false
+                        recognizer.close()
+                    }
+    
+            } catch (e: Exception) {
+    
+                errorMessage =
+                    e.message ?: "Impossibile leggere la fotografia"
+    
+                scanningLabel = false
+            }
+    
+        } else {
+            scanningLabel = false
+        }
     }
 
     LaunchedEffect(isLoggedIn) {
@@ -238,24 +329,86 @@ fun LaCaveApp() {
                             }
                         }
                     }
-
+                   
                     1 -> {
-
+                    
                         Text(
                             "I nostri vini",
                             style = MaterialTheme.typography.titleLarge
                         )
-
+                    
                         Spacer(Modifier.height(12.dp))
-
+                    
+                        Button(
+                            onClick = {
+                                try {
+                                    val photoFile = File.createTempFile(
+                                        "wine_label_",
+                                        ".jpg",
+                                        context.cacheDir
+                                    )
+                    
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        photoFile
+                                    )
+                    
+                                    labelPhotoUri = uri
+                                    cameraLauncher.launch(uri)
+                    
+                                } catch (e: Exception) {
+                                    errorMessage =
+                                        e.message ?: "Impossibile aprire la fotocamera"
+                                }
+                            },
+                            enabled = !scanningLabel,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.CameraAlt,
+                                contentDescription = null
+                            )
+                    
+                            Spacer(Modifier.width(8.dp))
+                    
+                            Text("CERCA CON ETICHETTA")
+                        }
+                    
+                        if (scanningLabel) {
+                            Spacer(Modifier.height(12.dp))
+                            CircularProgressIndicator()
+                            Text("Riconoscimento etichetta in corso...")
+                        }
+                    
+                        if (labelSearchResults != null) {
+                            Spacer(Modifier.height(8.dp))
+                    
+                            Text("Testo riconosciuto: $labelSearchText")
+                    
+                            TextButton(
+                                onClick = {
+                                    labelSearchResults = null
+                                    labelSearchText = ""
+                                    errorMessage = null
+                                }
+                            ) {
+                                Text("Mostra tutti i vini")
+                            }
+                        }
+                    
+                        Spacer(Modifier.height(12.dp))
+                    
+                        val displayedWines = labelSearchResults ?: wines
+                    
                         if (loading) {
                             CircularProgressIndicator()
-                        } else if (wines.isEmpty()) {
-                            Text("La cantina non contiene ancora vini.")
+                        } else if (displayedWines.isEmpty()) {
+                            Text("Nessun vino trovato.")
                         } else {
                             LazyColumn {
                                 items(
-                                    items = wines,
+                                    items = displayedWines,
                                     key = { it.id }
                                 ) { wine ->
                                     WineCard(
@@ -964,3 +1117,67 @@ fun WineCard(
         }
     }
 }
+
+
+fun searchWinesByLabel(
+    wines: List<Wine>,
+    recognizedText: String
+): List<Wine> {
+
+    val normalizedText = Normalizer.normalize(
+        recognizedText.uppercase(),
+        Normalizer.Form.NFD
+    ).replace(Regex("\\p{Mn}+"), "")
+
+    val ignoredWords = setOf(
+        "DOC", "DOCG", "IGT", "VINO",
+        "ROSSO", "BIANCO", "ITALIA",
+        "CL", "VOL"
+    )
+
+    val tokens = Regex("[A-Z0-9]{3,}")
+        .findAll(normalizedText)
+        .map { it.value }
+        .filter { it !in ignoredWords }
+        .distinct()
+        .toList()
+
+    if (tokens.isEmpty()) return emptyList()
+
+    return wines.mapNotNull { wine ->
+
+        fun normalize(value: String?): String {
+            if (value == null) return ""
+
+            return Normalizer.normalize(
+                value.uppercase(),
+                Normalizer.Form.NFD
+            ).replace(Regex("\\p{Mn}+"), "")
+        }
+
+        val fields = listOf(
+            normalize(wine.name) to 3,
+            normalize(wine.producer) to 3,
+            normalize(wine.denomination) to 3,
+            normalize(wine.vintage?.toString()) to 2,
+            normalize(wine.region) to 1,
+            normalize(wine.country) to 1,
+            normalize(wine.grapeVarieties?.joinToString(" ")) to 1
+        )
+
+        val score = tokens.sumOf { token ->
+            fields
+                .filter { (value, _) -> value.contains(token) }
+                .maxOfOrNull { (_, weight) -> weight }
+                ?: 0
+        }
+
+        if (score > 0) wine to score else null
+
+    }.sortedByDescending { it.second }
+        .map { it.first }
+}
+
+
+
+
