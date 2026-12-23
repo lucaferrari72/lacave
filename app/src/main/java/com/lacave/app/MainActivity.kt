@@ -498,24 +498,85 @@ fun AddWineDialog(
                 }
             }
         },
-        confirmButton = {
+        
+confirmButton = {
     Button(
+        enabled = !loading,
         onClick = {
             android.util.Log.d(
                 "LACAVE_DEBUG",
-                "CLICK SALVA INTERCETTATO!"
+                "1 - CLICK RICEVUTO"
             )
 
             android.widget.Toast.makeText(
                 context,
-                "CLICK SALVA FUNZIONA!",
-                android.widget.Toast.LENGTH_LONG
+                "Click ricevuto!",
+                android.widget.Toast.LENGTH_SHORT
             ).show()
+
+            scope.launch {
+                try {
+                    loading = true
+
+                    android.util.Log.d(
+                        "LACAVE_DEBUG",
+                        "2 - INIZIO SALVATAGGIO"
+                    )
+
+                    val imageBytes = withContext(Dispatchers.IO) {
+                        context.contentResolver
+                            .openInputStream(photoUri!!)
+                            ?.use { it.readBytes() }
+                            ?: error("Impossibile leggere la foto")
+                    }
+
+                    android.util.Log.d(
+                        "LACAVE_DEBUG",
+                        "3 - FOTO LETTA: ${imageBytes.size} bytes"
+                    )
+
+                    onSave(
+                        name.trim(),
+                        producer.trim().ifBlank { null },
+                        vintage.toIntOrNull(),
+                        denomination.trim().ifBlank { null },
+                        region.trim().ifBlank { null },
+                        description.trim().ifBlank { null },
+                        imageBytes
+                    )
+
+                    android.util.Log.d(
+                        "LACAVE_DEBUG",
+                        "4 - SALVATAGGIO COMPLETATO"
+                    )
+
+                    onDismiss()
+
+                } catch (e: Exception) {
+                    android.util.Log.e(
+                        "LACAVE_DEBUG",
+                        "ERRORE SALVATAGGIO",
+                        e
+                    )
+
+                    errorMessage = e.message ?: "Errore sconosciuto"
+
+                    android.widget.Toast.makeText(
+                        context,
+                        "Errore: ${e.message}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+
+                } finally {
+                    loading = false
+                }
+            }
         }
     ) {
-        Text("SALVA - TEST")
+        Text(if (loading) "SALVATAGGIO..." else "SALVA")
     }
 },
+
         
 /*        
         confirmButton = {
